@@ -92,6 +92,46 @@ Expected response:
 
 ---
 
+## 🐳 Docker Deployment
+
+### Run with Docker Compose (Recommended)
+
+```bash
+# Build and start container
+docker-compose up -d
+
+# View logs
+docker-compose logs -f email-api
+
+# Test API
+curl -H "X-API-Key: your-api-key" http://localhost:3000/api/emails/inbox
+
+# Stop container
+docker-compose down
+```
+
+### Build Docker Image
+
+```bash
+# Build image
+docker build -t email-api:1.0.1 .
+
+# Run container
+docker run -d \
+  --name email-api \
+  -p 3000:3000 \
+  -e SMTP_HOST=mail.example.com \
+  -e IMAP_HOST=mail.example.com \
+  -e EMAIL_USER=user@example.com \
+  -e EMAIL_PASSWORD=password \
+  -e API_KEY=your-secure-key \
+  email-api:1.0.1
+```
+
+**For complete Docker guide, see [DOCKER.md](DOCKER.md)**
+
+---
+
 ## cPanel Email Setup
 
 ### Find SMTP/IMAP Host and Credentials

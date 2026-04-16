@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  email-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: email-api
+    ports:
+      - "3000:3000"
+    environment:
+      # SMTP Configuration
+      SMTP_HOST: ${SMTP_HOST:-mail.example.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_TLS: ${SMTP_TLS:-true}
+
+      # IMAP Configuration
+      IMAP_HOST: ${IMAP_HOST:-mail.example.com}
+      IMAP_PORT: ${IMAP_PORT:-993}
+
+      # Email Account
+      EMAIL_USER: ${EMAIL_USER:-user@example.com}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD:-password}
+
+      # API Configuration
+      API_KEY: ${API_KEY:-your-secure-api-key-here}
+      PORT: 3000
+      NODE_ENV: ${NODE_ENV:-development}
+
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+    # Restart policy
+    restart: unless-stopped
+
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "10"
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+# Optional: Add volumes for persistent logs
+volumes:
+  logs:
+    driver: local
+
+networks:
+  default:
+    name: email-api-network

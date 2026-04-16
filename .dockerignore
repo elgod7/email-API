@@ -1,0 +1,45 @@
+# Git
+.git
+.gitignore
+.github
+
+# Dependencies (will install inside container)
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment (use secrets/env vars)
+.env
+.env.local
+.env.*.local
+
+# Testing
+test-*.js
+TEST_API.*
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist
+build
+.tmp
+
+# Logs (will be generated at runtime)
+logs
+*.log
+
+# Documentation (optional, reduce image size if needed)
+# Remove this line if you want to include docs
+*.md
+
+# This file itself
+.dockerignore
