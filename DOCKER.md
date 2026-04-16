@@ -5,6 +5,8 @@ This guide explains how to containerize and deploy the Email API using Docker.
 ## 📦 Quick Start with Docker
 
 ### Prerequisites
+
+
 - Docker Desktop (Windows/Mac) or Docker Engine (Linux)
 - Docker Compose
 
@@ -55,18 +57,24 @@ curl http://localhost:3000/health
 
 ### Dockerfile Stages
 
+
 **Stage 1: Builder**
+
 - Installs dependencies
 - Prepares node_modules
 - Compiles application
 
+
 **Stage 2: Production**
+
 - Copies only necessary files
 - Runs as non-root user (nodejs)
 - Includes health check
+
 - Minimal final image size
 
 ### Image Size
+
 - ~500MB uncompressed
 - ~200MB compressed (with .tar.gz)
 
@@ -143,9 +151,11 @@ kubectl get svc email-api
 
 ---
 
+
 ## 🔧 Configuration
 
 ### Environment Variables
+
 All configuration uses environment variables:
 
 ```yaml
@@ -187,25 +197,32 @@ echo "secure-key" | docker secret create api_key -
 #     - api_key
 ```
 
+
 ---
 
 ## 🔒 Security Best Practices
 
 ### Image Security
+
+
 - ✅ Non-root user (nodejs)
 - ✅ Read-only filesystem (optional)
 - ✅ No privileged mode
 - ✅ Limited capabilities (CAP_DROP)
 
 ### Secrets Management
+
+
 - ✅ Never commit .env files
 - ✅ Use Docker secrets in Swarm
 - ✅ Use environment variables
 - ✅ Rotate API keys regularly
 
 ### Network Security
+
 - ✅ Internal network only (docker-compose)
 - ✅ Reverse proxy with HTTPS (production)
+
 - ✅ Rate limiting enabled
 - ✅ API key validation on all endpoints
 
@@ -214,6 +231,7 @@ echo "secure-key" | docker secret create api_key -
 ## 📊 Monitoring
 
 ### Health Check
+
 Container includes automatic health check:
 
 ```bash
