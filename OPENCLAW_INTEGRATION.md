@@ -5,6 +5,7 @@ This document explains how to integrate the Email API with **OpenClaw.ai** AI ag
 ## 🤖 What is OpenClaw?
 
 [OpenClaw.ai](https://openclaw.ai/) is an advanced AI agent platform that allows you to:
+
 - Build intelligent AI agents with custom tools
 - Create agent workflows and automations
 - Integrate external APIs and services
@@ -15,6 +16,7 @@ This document explains how to integrate the Email API with **OpenClaw.ai** AI ag
 ## 🔌 Integration Overview
 
 ### Architecture
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    OpenClaw.ai Dashboard                     │
@@ -52,12 +54,14 @@ This document explains how to integrate the Email API with **OpenClaw.ai** AI ag
 ## 📋 Prerequisites
 
 ### Email API Requirements
+
 - Email API running on VPS with public domain
 - HTTPS configured (required by OpenClaw)
 - Valid API key (40+ characters)
 - Email credentials configured
 
 ### OpenClaw Requirements
+
 - OpenClaw.ai account
 - API key from OpenClaw dashboard
 - Basic understanding of agent configuration
@@ -118,6 +122,7 @@ curl -H "X-API-Key: aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4yZ5aB" \
 ### 2.1 Get Your API Endpoint
 
 Your Email API endpoint will be:
+
 ```
 https://your-domain.com
 ```
@@ -140,6 +145,7 @@ In OpenClaw dashboard, fill in:
 **Base URL:** `https://your-domain.com`
 
 **Authentication:**
+
 - Type: **Header-based**
 - Header Name: `X-API-Key`
 - Header Value: `aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4yZ5aB`
@@ -157,6 +163,7 @@ In OpenClaw dashboard, fill in:
 **Endpoint:** `POST /api/emails/send`
 
 **Request Body Schema:**
+
 ```json
 {
   "type": "object",
@@ -191,6 +198,7 @@ In OpenClaw dashboard, fill in:
 ```
 
 **Response Schema:**
+
 ```json
 {
   "type": "object",
@@ -218,11 +226,13 @@ In OpenClaw dashboard, fill in:
 **Endpoint:** `GET /api/emails/inbox?limit=10`
 
 **Query Parameters:**
+
 ```
 limit: 10 (max emails to retrieve)
 ```
 
 **Response Schema:**
+
 ```json
 {
   "type": "object",
@@ -260,6 +270,7 @@ limit: 10 (max emails to retrieve)
 **Endpoint:** `GET /api/emails/{id}`
 
 **URL Parameters:**
+
 ```
 id: integer (email ID from inbox)
 ```
@@ -271,6 +282,7 @@ id: integer (email ID from inbox)
 **Endpoint:** `POST /api/emails/reply`
 
 **Request Schema:**
+
 ```json
 {
   "type": "object",
@@ -303,11 +315,13 @@ id: integer (email ID from inbox)
 **Endpoint:** `PATCH /api/emails/{id}/read`
 
 **URL Parameters:**
+
 ```
 id: integer (email ID)
 ```
 
 **Request Body:**
+
 ```json
 {
   "markAs": "read"
