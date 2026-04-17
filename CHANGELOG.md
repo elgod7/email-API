@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.2] - 2026-04-17
+
+### 🔧 Fixed
+- **IMAP Request Timeout**: Resolved "Request Timeout" issue by rewriting `IMAPService.js` with explicit connection and authentication timeouts (15s).
+- **Async Pattern Error**: Fixed `new Promise(async ...)` anti-pattern in `IMAPService` that caused requests to hang indefinitely on certain errors.
+- **Route Argument Mismatch**: Fixed bug in `PATCH /api/emails/:id/read` where arguments were passed in the wrong order to `markAsRead`.
+- **Connection Leak**: Implemented proper connection destruction and reference cleanup on failure to prevent resource exhaustion.
+- **TLS Configuration**: Ensured `IMAP_TLS` environment variable is correctly respected with fallback logic.
+
+### 📝 Changed
+- Optimized `fetchEmails` to handle empty results without hanging.
+- Added safety guards to `connect()` to kill stalled connection attempts.
+
+---
+
 ## [1.0.1] - 2026-04-16
 
 ### 🔧 Fixed
@@ -115,4 +130,4 @@ See [SECURITY.md](SECURITY.md) for complete security guidelines.
 
 ---
 
-**Last Updated:** 2026-04-16
+**Last Updated:** 2026-04-17

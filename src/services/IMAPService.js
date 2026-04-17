@@ -1,9 +1,10 @@
 import Imap from 'imap';
-import {
-    simpleParser
-} from 'mailparser';
+import { simpleParser } from 'mailparser';
 import logger from '../utils/logger.js';
 import emailConfig from '../config/email.js';
+
+// How long to wait (ms) for IMAP connection before giving up
+const CONNECT_TIMEOUT_MS = 15000;
 
 class IMAPService {
     constructor() {
@@ -13,33 +14,52 @@ class IMAPService {
             password: emailConfig.imap.password,
             host: emailConfig.imap.host,
             port: emailConfig.imap.port,
-            tls: emailConfig.imap.tls,
+            tls: emailConfig.imap.tls,          // true = TLS/SSL (port 993)
             tlsOptions: {
-                rejectUnauthorized: false
-            }
+                rejectUnauthorized: false        // allow self-signed certs (cPanel)
+            },
+            connTimeout: CONNECT_TIMEOUT_MS,    // ms before connection attempt gives up
+            authTimeout: CONNECT_TIMEOUT_MS     // ms before auth gives up
         };
     }
 
     /**
-     * Connect to IMAP server
+     * Connect to IMAP server (with timeout guard)
      */
-    async connect() {
+    connect() {
         return new Promise((resolve, reject) => {
+            // Safety timeout in case node-imap never fires 'ready' or 'error'
+            const timer = setTimeout(() => {
+                try { this.imap && this.imap.destroy(); } catch (_) {}
+                this.imap = null;
+                reject(new Error(`IMAP connection timed out after ${CONNECT_TIMEOUT_MS / 1000}s`));
+            }, CONNECT_TIMEOUT_MS);
+
             try {
                 this.imap = new Imap(this.config);
 
-                this.imap.on('ready', () => {
+                this.imap.once('ready', () => {
+                    clearTimeout(timer);
                     logger.info('IMAP connected successfully');
                     resolve(true);
                 });
 
-                this.imap.on('error', (err) => {
+                this.imap.once('error', (err) => {
+                    clearTimeout(timer);
+                    this.imap = null;
                     logger.error(`IMAP connection error: ${err.message}`);
                     reject(err);
                 });
 
+                this.imap.once('end', () => {
+                    // Connection ended externally, clean up reference
+                    this.imap = null;
+                });
+
                 this.imap.connect();
             } catch (error) {
+                clearTimeout(timer);
+                this.imap = null;
                 logger.error(`Failed to connect to IMAP: ${error.message}`);
                 reject(error);
             }
@@ -49,81 +69,71 @@ class IMAPService {
     /**
      * Disconnect from IMAP server
      */
-    async disconnect() {
-        return new Promise((resolve) => {
-            try {
-                if (this.imap) {
-                    this.imap.end();
-                    this.imap = null;
-                    logger.info('IMAP disconnected');
-                }
-                resolve();
-            } catch (error) {
-                logger.error(`Error disconnecting IMAP: ${error.message}`);
-                resolve();
+    disconnect() {
+        try {
+            if (this.imap) {
+                this.imap.end();
+                this.imap = null;
+                logger.info('IMAP disconnected');
             }
-        });
+        } catch (error) {
+            logger.error(`Error disconnecting IMAP: ${error.message}`);
+            this.imap = null;
+        }
     }
 
     /**
-     * Fetch emails from INBOX
+     * Fetch emails from a mailbox
      * @param {Object} options
-     * @param {string} options.criteria - IMAP search criteria (default: "UNSEEN")
-     * @param {number} options.limit - Maximum emails to fetch (default: 10)
-     * @param {string} options.mailbox - Mailbox name (default: "INBOX")
-     * @returns {Promise<Array>} Array of email metadata
+     * @param {string} options.criteria  - IMAP search keyword (default: 'UNSEEN')
+     * @param {number} options.limit     - Max emails to return (default: 10)
+     * @param {string} options.mailbox   - Mailbox name (default: 'INBOX')
+     * @returns {Promise<Array>}
      */
     async fetchEmails(options = {}) {
-        const {
-            criteria = 'UNSEEN', limit = 10, mailbox = 'INBOX'
-        } = options;
+        const { criteria = 'UNSEEN', limit = 10, mailbox = 'INBOX' } = options;
 
-        return new Promise(async (resolve, reject) => {
-            try {
-                await this.connect();
+        try {
+            await this.connect();
+        } catch (err) {
+            throw err;
+        }
 
-                this.imap.openBox(mailbox, false, (err, box) => {
-                    if (err) {
-                        this.disconnect();
-                        reject(err);
-                        return;
+        return new Promise((resolve, reject) => {
+            const done = (err, result) => {
+                this.disconnect();
+                if (err) reject(err);
+                else resolve(result);
+            };
+
+            this.imap.openBox(mailbox, true /* read-only */, (err) => {
+                if (err) return done(err);
+
+                // Map plain string criteria to IMAP search array
+                const searchCriteria = criteria === 'ALL' ? ['ALL'] : ['UNSEEN'];
+
+                this.imap.search(searchCriteria, (err, results) => {
+                    if (err) return done(err);
+
+                    if (!results || results.length === 0) {
+                        logger.info(`No emails found in ${mailbox} with criteria: ${criteria}`);
+                        return done(null, []);
                     }
 
-                    // Parse criteria
-                    const searchCriteria = criteria === 'ALL' ? ['ALL'] : ['UNSEEN'];
+                    // Take the last N (most recent) UIDs
+                    const toFetch = results.slice(-Math.min(limit, results.length));
+                    const emails = [];
+                    let processed = 0;
+                    const total = toFetch.length;
 
-                    this.imap.search(searchCriteria, (err, results) => {
-                        if (err) {
-                            this.disconnect();
-                            reject(err);
-                            return;
-                        }
+                    const f = this.imap.fetch(toFetch, { bodies: '', struct: false });
 
-                        if (results.length === 0) {
-                            this.disconnect();
-                            resolve([]);
-                            return;
-                        }
-
-                        // Get last N emails
-                        const toFetch = results.slice(-limit).reverse();
-                        const emails = [];
-                        let processed = 0;
-
-                        const f = this.imap.fetch(toFetch, {
-                            bodies: ''
-                        });
-
-                        f.on('message', (msg, seqno) => {
-                            // The msg object emits 'body' event with the actual stream
-                            msg.on('body', (stream) => {
-                                simpleParser(stream, async (err, parsed) => {
-                                    if (err) {
-                                        logger.warn(`Error parsing email ${seqno}: ${err.message}`);
-                                        processed++;
-                                        return;
-                                    }
-
+                    f.on('message', (msg, seqno) => {
+                        msg.on('body', (stream) => {
+                            simpleParser(stream, (parseErr, parsed) => {
+                                if (parseErr) {
+                                    logger.warn(`Error parsing email seqno ${seqno}: ${parseErr.message}`);
+                                } else {
                                     try {
                                         emails.push({
                                             id: seqno,
@@ -132,7 +142,7 @@ class IMAPService {
                                             to: parsed.to?.text || '',
                                             cc: parsed.cc?.text || '',
                                             subject: parsed.subject || '(no subject)',
-                                            date: parsed.date,
+                                            date: parsed.date || null,
                                             text: parsed.text?.substring(0, 500) || '',
                                             html: parsed.html?.substring(0, 500) || '',
                                             textAsHtml: parsed.textAsHtml?.substring(0, 500) || '',
@@ -140,161 +150,178 @@ class IMAPService {
                                             messageId: parsed.messageId || ''
                                         });
                                     } catch (e) {
-                                        logger.warn(`Error processing email ${seqno}: ${e.message}`);
+                                        logger.warn(`Error building email object seqno ${seqno}: ${e.message}`);
                                     }
+                                }
 
-                                    processed++;
-
-                                    if (processed === toFetch.length) {
-                                        logger.info(`Fetched ${emails.length} emails from ${mailbox}`);
-                                        f.on('error', () => {
-                                            // ignore errors after fetch complete
-                                        });
-                                        this.disconnect();
-                                        resolve(emails.reverse());
-                                    }
-                                });
-                            });
-                        });
-
-                        f.on('error', (err) => {
-                            logger.error(`Fetch error: ${err.message}`);
-                            this.disconnect();
-                            reject(err);
-                        });
-                    });
-                });
-            } catch (error) {
-                logger.error(`Failed to fetch emails: ${error.message}`);
-                reject(error);
-            }
-        });
-    }
-
-    /**
-     * Get full email message by sequence number
-     */
-    async getEmailMessage(seq, mailbox = 'INBOX') {
-        return new Promise(async (resolve, reject) => {
-            try {
-                await this.connect();
-
-                this.imap.openBox(mailbox, false, (err) => {
-                    if (err) {
-                        this.disconnect();
-                        reject(err);
-                        return;
-                    }
-
-                    const f = this.imap.fetch(seq, {
-                        bodies: ''
-                    });
-
-                    f.on('message', (msg) => {
-                        msg.on('body', (stream) => {
-                            simpleParser(stream, async (err, parsed) => {
-                                this.disconnect();
-                                if (err) {
-                                    reject(err);
-                                } else {
-                                    resolve(parsed);
+                                processed++;
+                                if (processed === total) {
+                                    logger.info(`Fetched ${emails.length}/${total} emails from ${mailbox}`);
+                                    // Sort newest first
+                                    done(null, emails.reverse());
                                 }
                             });
                         });
                     });
 
-                    f.on('error', reject);
-                });
-            } catch (error) {
-                logger.error(`Failed to get email: ${error.message}`);
-                reject(error);
-            }
-        });
-    }
-
-    /**
-     * Mark email as read/unread
-     */
-    async markAsRead(seq, read = true, mailbox = 'INBOX') {
-        return new Promise(async (resolve, reject) => {
-            try {
-                await this.connect();
-
-                this.imap.openBox(mailbox, false, (err) => {
-                    if (err) {
-                        this.disconnect();
-                        reject(err);
-                        return;
-                    }
-
-                    this.imap.addFlags(seq, read ? ['\\Seen'] : ['\\Unseen'], (err) => {
-                        this.disconnect();
-                        if (err) {
-                            reject(err);
-                        } else {
-                            logger.info(`Email ${seq} marked as ${read ? 'read' : 'unread'}`);
-                            resolve({
-                                success: true,
-                                seq,
-                                read
-                            });
-                        }
+                    f.once('error', (fetchErr) => {
+                        logger.error(`Fetch stream error: ${fetchErr.message}`);
+                        done(fetchErr);
                     });
                 });
-            } catch (error) {
-                logger.error(`Failed to mark email: ${error.message}`);
-                reject(error);
-            }
+            });
         });
     }
 
     /**
-     * Mark as unread (convenience method)
+     * Get a single full email by sequence number
+     * @param {number} seq      - Sequence number
+     * @param {string} mailbox  - Mailbox name (default: 'INBOX')
+     * @returns {Promise<Object>} Parsed mailparser object
+     */
+    async getEmailMessage(seq, mailbox = 'INBOX') {
+        try {
+            await this.connect();
+        } catch (err) {
+            throw err;
+        }
+
+        return new Promise((resolve, reject) => {
+            const done = (err, result) => {
+                this.disconnect();
+                if (err) reject(err);
+                else resolve(result);
+            };
+
+            this.imap.openBox(mailbox, true, (err) => {
+                if (err) return done(err);
+
+                const f = this.imap.fetch(seq, { bodies: '' });
+
+                f.on('message', (msg) => {
+                    msg.on('body', (stream) => {
+                        simpleParser(stream, (parseErr, parsed) => {
+                            if (parseErr) return done(parseErr);
+                            done(null, parsed);
+                        });
+                    });
+                });
+
+                f.once('error', done);
+            });
+        });
+    }
+
+    /**
+     * Mark email as read or unread
+     * @param {number}  seq      - Sequence number
+     * @param {boolean} read     - true = mark read, false = mark unread
+     * @param {string}  mailbox  - Mailbox name (default: 'INBOX')
+     */
+    async markAsRead(seq, read = true, mailbox = 'INBOX') {
+        try {
+            await this.connect();
+        } catch (err) {
+            throw err;
+        }
+
+        return new Promise((resolve, reject) => {
+            const done = (err, result) => {
+                this.disconnect();
+                if (err) reject(err);
+                else resolve(result);
+            };
+
+            this.imap.openBox(mailbox, false, (err) => {
+                if (err) return done(err);
+
+                const flag = read ? '\\Seen' : '\\Unseen';
+                const method = read ? 'addFlags' : 'delFlags';
+
+                this.imap[method](seq, [flag], (flagErr) => {
+                    if (flagErr) return done(flagErr);
+                    logger.info(`Email ${seq} marked as ${read ? 'read' : 'unread'}`);
+                    done(null, { success: true, seq, read });
+                });
+            });
+        });
+    }
+
+    /**
+     * Mark email as unread (convenience)
      */
     async markAsUnread(seq, mailbox = 'INBOX') {
         return this.markAsRead(seq, false, mailbox);
     }
 
     /**
-     * Delete email (move to trash)
+     * Delete email by moving to Trash (sets \\Deleted + expunge)
+     * @param {number} seq
+     * @param {string} mailbox
      */
     async deleteEmail(seq, mailbox = 'INBOX') {
-        return new Promise(async (resolve, reject) => {
-            try {
-                await this.connect();
+        try {
+            await this.connect();
+        } catch (err) {
+            throw err;
+        }
 
-                this.imap.openBox(mailbox, false, (err) => {
-                    if (err) {
-                        this.disconnect();
-                        reject(err);
-                        return;
-                    }
+        return new Promise((resolve, reject) => {
+            const done = (err, result) => {
+                this.disconnect();
+                if (err) reject(err);
+                else resolve(result);
+            };
 
-                    this.imap.addFlags(seq, ['\\Deleted'], (err) => {
-                        if (err) {
-                            this.disconnect();
-                            reject(err);
-                            return;
-                        }
+            this.imap.openBox(mailbox, false, (err) => {
+                if (err) return done(err);
 
-                        this.imap.expunge((err) => {
-                            this.disconnect();
-                            if (err) {
-                                reject(err);
-                            } else {
-                                logger.info(`Email ${seq} deleted`);
-                                resolve({
-                                    success: true,
-                                    seq
-                                });
-                            }
-                        });
+                this.imap.addFlags(seq, ['\\Deleted'], (flagErr) => {
+                    if (flagErr) return done(flagErr);
+
+                    this.imap.expunge((expErr) => {
+                        if (expErr) return done(expErr);
+                        logger.info(`Email ${seq} deleted`);
+                        done(null, { success: true, seq });
                     });
                 });
-            } catch (error) {
-                logger.error(`Failed to delete email: ${error.message}`);
-                reject(error);
-            }
+            });
+        });
+    }
+
+    /**
+     * List all available mailboxes
+     * @returns {Promise<Array>}
+     */
+    async listMailboxes() {
+        try {
+            await this.connect();
+        } catch (err) {
+            throw err;
+        }
+
+        return new Promise((resolve, reject) => {
+            this.imap.getBoxes((err, boxes) => {
+                this.disconnect();
+                if (err) return reject(err);
+
+                const list = [];
+                const flatten = (obj, prefix = '') => {
+                    for (const [name, box] of Object.entries(obj || {})) {
+                        const path = prefix ? `${prefix}${box.delimiter || '/'}${name}` : name;
+                        list.push({
+                            name,
+                            path,
+                            flags: box.attribs || [],
+                            specialUse: box.special_use || null
+                        });
+                        if (box.children) flatten(box.children, path);
+                    }
+                };
+
+                flatten(boxes);
+                resolve(list);
+            });
         });
     }
 }

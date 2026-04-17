@@ -244,7 +244,7 @@ router.patch('/:id/read', asyncHandler(async (req, res) => {
 
     try {
         if (isRead) {
-            await imapService.markAsRead(seq, mailbox);
+            await imapService.markAsRead(seq, true, mailbox);
         } else {
             await imapService.markAsUnread(seq, mailbox);
         }

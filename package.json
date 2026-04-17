@@ -1,6 +1,6 @@
 {
   "name": "email-api",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Email API service for AI agents - SMTP/IMAP integration with cPanel and other providers",
   "main": "server.js",
   "type": "module",
