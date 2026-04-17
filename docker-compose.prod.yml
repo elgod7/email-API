@@ -1,6 +1,6 @@
 services:
   email-api:
-    image: email-api:1.0.1
+    image: email-api:1.0.2
     container_name: email-api-prod
     ports:
       - "3000:3000"
@@ -17,7 +17,9 @@ services:
       API_KEY: ${API_KEY}
       PORT: 3000
       NODE_ENV: production
-      LOG_LEVEL: info
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      IMAP_DEBUG: ${IMAP_DEBUG:-false}
+      IMAP_TLS: ${IMAP_TLS:-true}
 
     # Health check
     healthcheck:

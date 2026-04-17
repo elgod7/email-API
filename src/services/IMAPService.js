@@ -4,7 +4,7 @@ import logger from '../utils/logger.js';
 import emailConfig from '../config/email.js';
 
 // How long to wait (ms) for IMAP connection before giving up
-const CONNECT_TIMEOUT_MS = 15000;
+const CONNECT_TIMEOUT_MS = 30000;
 
 class IMAPService {
     constructor() {
@@ -16,7 +16,8 @@ class IMAPService {
             port: emailConfig.imap.port,
             tls: emailConfig.imap.tls,          // true = TLS/SSL (port 993)
             tlsOptions: {
-                rejectUnauthorized: false        // allow self-signed certs (cPanel)
+                rejectUnauthorized: false,       // allow self-signed certs (cPanel)
+                servername: emailConfig.imap.host // Required for SNI on many cPanel servers
             },
             connTimeout: CONNECT_TIMEOUT_MS,    // ms before connection attempt gives up
             authTimeout: CONNECT_TIMEOUT_MS,    // ms before auth gives up
