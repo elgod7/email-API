@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.3] - 2026-04-17
+
+### 🔧 Fixed
+- **IMAP Object Parsing**: Fixed `substring is not a function` error when processing emails with no HTML or plain text body.
+- **cPanel/VPS Compatibility**: Added SNI support by passing `servername` in `tlsOptions`, resolving handshake timeouts on many cPanel-managed VPS environments.
+- **Improved Logging**: Added protocol-level tracing when `IMAP_DEBUG=true` is enabled.
+
+---
+
 ## [1.0.2] - 2026-04-17
 
 ### 🔧 Fixed

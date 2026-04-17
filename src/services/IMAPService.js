@@ -145,9 +145,9 @@ class IMAPService {
                                             cc: parsed.cc?.text || '',
                                             subject: parsed.subject || '(no subject)',
                                             date: parsed.date || null,
-                                            text: parsed.text?.substring(0, 500) || '',
-                                            html: parsed.html?.substring(0, 500) || '',
-                                            textAsHtml: parsed.textAsHtml?.substring(0, 500) || '',
+                                            text: (typeof parsed.text === 'string') ? parsed.text.substring(0, 500) : '',
+                                            html: (typeof parsed.html === 'string') ? parsed.html.substring(0, 500) : '',
+                                            textAsHtml: (typeof parsed.textAsHtml === 'string') ? parsed.textAsHtml.substring(0, 500) : '',
                                             hasAttachments: (parsed.attachments?.length || 0) > 0,
                                             messageId: parsed.messageId || ''
                                         });
