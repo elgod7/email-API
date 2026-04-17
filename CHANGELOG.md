@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.4] - 2026-04-17
+
+### ✨ Added
+- **OpenClaw Skill**: Created `OPENCLAW_SKILL.md` and `OPENCLAW_EMAIL_SKILL.yaml` for native integration.
+- **Flagged Emails**: Added support for `criteria=FLAGGED` in the inbox endpoint to retrieve important emails.
+
+### 🛡️ Security & Safety
+- **Strict Permission Protocol**: Implemented a mandatory "Human-in-the-loop" instruction in the OpenClaw skill to prevent unauthorized email sending.
+- **Credential Masking**: Hidden API keys and hostnames behind environment variables in skill definitions.
+
+---
+
 ## [1.0.3] - 2026-04-17
 
 ### 🔧 Fixed
