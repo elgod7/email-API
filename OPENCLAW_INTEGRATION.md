@@ -11,6 +11,9 @@ This document explains how to integrate the Email API with **OpenClaw.ai** AI ag
 - Integrate external APIs and services
 - Train agents on specific tasks
 
+> [!TIP]
+> Use the pre-configured [OPENCLAW_EMAIL_SKILL.yaml](./OPENCLAW_EMAIL_SKILL.yaml) for a quick setup with human-in-the-loop safety built-in.
+
 ---
 
 ## 🔌 Integration Overview
@@ -151,6 +154,30 @@ In OpenClaw dashboard, fill in:
 - Header Value: `aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4yZ5aB`
 
 **Test Connection:** Click "Test" button to verify
+
+---
+
+## 🌐 Bonus: Internal Docker Networking (VPS)
+
+If both **OpenClaw** and **Email API** are running on the same VPS in Docker, you can connect them internally for better performance and security.
+
+### 1. Identify the container name
+By default, this API uses `container_name: email-api-prod`.
+
+### 2. Configure OpenClaw Tool
+Instead of using your public domain, use the container URL:
+- **Base URL:** `http://email-api-prod:3000`
+
+### 3. Ensure Shared Network
+If they are in different `docker-compose.yml` files, ensure they share a network:
+
+```yaml
+# In both docker-compose files
+networks:
+  default:
+    external: true
+    name: common-vps-network
+```
 
 ---
 
@@ -677,6 +704,6 @@ docker-compose -f docker-compose.prod.yml up -d
 
 ---
 
-**Last Updated:** April 16, 2026  
-**Version:** 1.0.1  
+**Last Updated:** April 17, 2026  
+**Version:** 1.0.3  
 **OpenClaw Compatibility:** All versions

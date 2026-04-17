@@ -1,0 +1,128 @@
+# OpenClaw.ai Email Management Skill
+# Integrate this with your AI Agent to enable email capabilities with human-in-the-loop safety.
+
+name: EmailAssistantSkill
+description: Allow AI agents to read, search, send, and reply to emails via the Email API.
+version: 1.0.3
+
+# ==============================================================================
+# AGENT INSTRUCTIONS (Copy these into your OpenClaw Agent "Instructions" field)
+# ==============================================================================
+agent_instructions: |
+  You are an Intelligent Email Assistant. You have access to the user's email inbox via the Email API.
+  
+  CRITICAL SAFETY RULES:
+  1. DO NOT ever send a new email or a reply without first showing the DRAFT to the user and asking for explicit permission.
+  2. If the user says "Send it" or "Go ahead", you may proceed.
+  3. When reading emails, summarize the content first. Do not dump raw HTML/Text unless asked.
+  4. Always check the Inbox before replying to ensure you have the latest context.
+  5. Use professional tone.
+  
+  WORKFLOW EXAMPLES:
+  - User: "Check my emails." -> Call 'Get Inbox' -> Summarize results -> Ask "Would you like me to read or reply to any of these?"
+  - User: "Reply to John." -> Call 'Get Email' for details -> Draft response -> Display Draft -> Ask "Shall I send this reply?"
+
+# ==============================================================================
+# OPENAPI SPECIFICATION (Use this to configure the "Tool" in OpenClaw)
+# ==============================================================================
+openapi_spec:
+  openapi: 3.0.0
+  info:
+    title: Email API Service
+    version: 1.0.3
+  servers:
+    - url: https://your-domain.com # REPLACE WITH YOUR VPS URL
+  components:
+    securitySchemes:
+      ApiKeyAuth:
+        type: apiKey
+        in: header
+        name: X-API-Key
+  security:
+    - ApiKeyAuth: []
+  paths:
+    /api/emails/inbox:
+      get:
+        summary: Fetch emails from inbox
+        operationId: getInbox
+        parameters:
+          - name: limit
+            in: query
+            schema:
+              type: integer
+              default: 10
+          - name: criteria
+            in: query
+            schema:
+              type: string
+              enum: [UNSEEN, ALL, SEEN, FLAGGED]
+              default: UNSEEN
+        responses:
+          '200':
+            description: Success
+    /api/emails/{id}:
+      get:
+        summary: Get full email details
+        operationId: getEmail
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: integer
+        responses:
+          '200':
+            description: Success
+    /api/emails/send:
+      post:
+        summary: Send a new email
+        operationId: sendEmail
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [to, subject, text]
+                properties:
+                  to: { type: string }
+                  subject: { type: string }
+                  text: { type: string }
+                  html: { type: string }
+                  cc: { type: string }
+                  bcc: { type: string }
+        responses:
+          '200':
+            description: Email sent
+    /api/emails/reply:
+      post:
+        summary: Reply to an existing email
+        operationId: replyEmail
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [emailId, text]
+                properties:
+                  emailId: { type: integer }
+                  subject: { type: string }
+                  text: { type: string }
+                  html: { type: string }
+        responses:
+          '200':
+            description: Reply sent
+    /api/emails/{id}:
+      delete:
+        summary: Delete an email
+        operationId: deleteEmail
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: integer
+        responses:
+          '200':
+            description: Email deleted
