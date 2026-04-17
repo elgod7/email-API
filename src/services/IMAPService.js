@@ -19,7 +19,8 @@ class IMAPService {
                 rejectUnauthorized: false        // allow self-signed certs (cPanel)
             },
             connTimeout: CONNECT_TIMEOUT_MS,    // ms before connection attempt gives up
-            authTimeout: CONNECT_TIMEOUT_MS     // ms before auth gives up
+            authTimeout: CONNECT_TIMEOUT_MS,    // ms before auth gives up
+            debug: process.env.IMAP_DEBUG === 'true' ? (log) => logger.debug(`IMAP Trace: ${log}`) : null
         };
     }
 
